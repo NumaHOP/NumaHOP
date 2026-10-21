@@ -225,7 +225,7 @@ no summary (API 3.4):
 
 ### (API 3.6) Request bodies
 
--   **Strict.** An unknown field answers `400 Bad Request` (`errors[].code = UNKNOWN_FIELD`, with `field`).
+-   **Strict.** An unknown field answers `400 Bad Request` (`errors[].code = UNKNOWN_FIELD`, with `in = body` and `field`, API 6.2).
 -   **No read-only fields in requests.** Request schemas do not contain `id`, the audit fields, or
     relations that cannot be written. For example, `UpdateDocUnitRequest` has no `libraryId`, because
     a doc unit cannot change library. Sending such a field is an unknown field.
@@ -286,7 +286,7 @@ a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status`
 -   Before accepting the batch, the server checks the JSON structure and the batch size only. A
     failure answers `400 Bad Request`.
 -   The existence of the ids is checked by the job, item by item: an unknown id fails its item
-    with a not-found error, the per-item equivalent of `404 Not Found`. The other items are still
+    with a not-found error entry (API 6.2), the per-item equivalent of `404 Not Found`. The other items are still
     processed.
 -   The maximum batch size is configurable.
 
@@ -443,21 +443,41 @@ condition on other resources fails.
 
 Every error has the media type `application/problem+json` and the `Problem` schema:
 
-| Field      | Content                                                         |
-| ---------- | --------------------------------------------------------------- |
-| `type`     | URI identifying the kind of problem; `about:blank` by default   |
-| `title`    | Short, human-readable summary of the kind of problem            |
-| `status`   | The HTTP status code, repeated in the body                      |
-| `detail`   | Explanation specific to this occurrence                         |
-| `instance` | URI of this occurrence, when there is one                       |
-| `errors`   | List of `{code, field, params, message}`, one per invalid input |
+| Field      | Content                                                       |
+| ---------- | ------------------------------------------------------------- |
+| `type`     | URI identifying the kind of problem; `about:blank` by default |
+| `title`    | Short, human-readable summary of the kind of problem          |
+| `status`   | The HTTP status code, repeated in the body                    |
+| `detail`   | Explanation specific to this occurrence                       |
+| `instance` | URI of this occurrence, when there is one                     |
+| `errors`   | The entries of the error, at least one                        |
 
-A read-only field sent in a request is an unknown field: the request schema does not declare it
-(API 3.6), so it answers `UNKNOWN_FIELD`. `field` is the dotted path of the field in the body,
-e.g. `items[0].label`.
+Every error carries `errors`, whatever its status: a client reads the cause of any error in
+`errors[].code`. Each entry has these members:
 
-Example: a `POST /doc-units` whose body sends the read-only `id`, misses the required `label` and
-`libraryId`, and contains the misspelled field `projectID` (API 6.3):
+| Member    | Content                                                                                 |
+| --------- | --------------------------------------------------------------------------------------- |
+| `code`    | Machine-readable code of the error, always present                                      |
+| `in`      | Location of the input: `body`, `query`, `path` or `header`                              |
+| `field`   | Name of the input: dotted path in the body (`items[0].label`), parameter name otherwise |
+| `params`  | Values of the constraint that failed, e.g. `{"max": 1000}`                              |
+| `message` | Human-readable explanation of this entry                                                |
+
+-   `in` and `field` go together: both are present when the error concerns one input, both are
+    absent otherwise. An action forbidden by the resource's own `status` (`409`) or a missing role
+    (`403`) concerns no input.
+-   `in` tells a body field from a query parameter of the same name. The codes do not depend on the
+    location: `UNKNOWN_FIELD` and `REQUIRED_FIELD` also apply to query parameters.
+-   `params` is present only when the constraint has values.
+-   A read-only field sent in a request is an unknown field: the request schema does not declare it
+    (API 3.6), so it answers `UNKNOWN_FIELD`.
+-   The per-item failures of a batch job (API 4.3) use the same entries.
+
+The codes in the examples below illustrate the format. The reference list is the `ErrorCode`
+schema.
+
+Example in the body: a `POST /doc-units` whose body sends the read-only `id`, misses the required
+`label` and `libraryId`, and contains the misspelled field `projectID` (API 6.3):
 
 ```json
 {
@@ -469,27 +489,75 @@ Example: a `POST /doc-units` whose body sends the read-only `id`, misses the req
     "errors": [
         {
             "code": "UNKNOWN_FIELD",
+            "in": "body",
             "field": "id",
-            "params": {},
             "message": "The field is not declared in the schema."
         },
         {
             "code": "REQUIRED_FIELD",
+            "in": "body",
             "field": "label",
-            "params": {},
             "message": "The field is required."
         },
         {
             "code": "REQUIRED_FIELD",
+            "in": "body",
             "field": "libraryId",
-            "params": {},
             "message": "The field is required."
         },
         {
             "code": "UNKNOWN_FIELD",
+            "in": "body",
             "field": "projectID",
-            "params": {},
             "message": "The field is not declared in the schema."
+        }
+    ]
+}
+```
+
+Example in the query: `GET /doc-units?projectID=prj-7&size=5000` (API 5.1, API 5.4):
+
+```json
+{
+    "type": "about:blank",
+    "title": "Bad Request",
+    "status": 400,
+    "detail": "The request has 2 invalid query parameters.",
+    "instance": "/api/v2/rest/doc-units",
+    "errors": [
+        {
+            "code": "UNKNOWN_FIELD",
+            "in": "query",
+            "field": "projectID",
+            "message": "The parameter is not declared in the specification."
+        },
+        {
+            "code": "MAX_QUERY_SIZE",
+            "in": "query",
+            "field": "size",
+            "params": { "max": 10000 },
+            "message": "The value must be at most 1000."
+        }
+    ]
+}
+```
+
+Example of a business rule: a `POST /doc-units` whose `libraryId` names no library (API 6.1):
+
+```json
+{
+    "type": "about:blank",
+    "title": "Unprocessable Content",
+    "status": 422,
+    "detail": "The request refers to a resource that does not exist.",
+    "instance": "/api/v2/rest/doc-units",
+    "errors": [
+        {
+            "code": "UNKNOWN_REFERENCE",
+            "in": "body",
+            "field": "libraryId",
+            "params": { "value": "lib-99" },
+            "message": "No library has this id."
         }
     ]
 }
@@ -500,10 +568,21 @@ The error responses are shared in `components/responses/*`.
 `ValidationError.code` is `type: string`. The known values are listed in the `ErrorCode` schema,
 for documentation only: adding a code must not break clients that deserialize enums strictly.
 
-> **Open question.** The `errors` entries are designed for body validation. They must be
-> redesigned to cover the three sources of failure: the schema of the body, the query parameters
-> (what is `field` for a parameter?), and the business rules (`404`, `409`, `422`), which often
-> concern no field at all (is `errors` present, and with which entries?).
+> **Note.** The v2 errors are written by a `@RestControllerAdvice` restricted to the v2 controllers
+> (`basePackages`) with `@Order(HIGHEST_PRECEDENCE)`, so the legacy handler is left unchanged. It
+> builds a `ProblemDetail` and sets `errors` with `setProperty`. Each source needs its own mapping:
+>
+> -   **Body.** `MethodArgumentNotValidException` holds every Bean Validation error. `getField()`
+>     gives the dotted path; `unwrap(ConstraintViolation.class)` gives the constraint annotation
+>     (`code`) and its attributes (`params`).
+> -   **Query.** `HandlerMethodValidationException` holds the `@RequestParam` errors. `field` is the
+>     name of the `@RequestParam`, not the name of the Java parameter. The checks of API 5.1 come
+>     from the `HandlerInterceptor`, which already works with the public names.
+> -   **Business rules.** The services throw a v2 exception that carries the status and the entries.
+> -   **`401` and `403`.** Spring Security answers them in its filter chain, before the advice is
+>     reached. They require an `AuthenticationEntryPoint` and an `AccessDeniedHandler` on
+>     `/api/v2/**` that write the problem with its entry.
+> -   **`406` and `5xx`.** Handled by the advice. A `5xx` entry never exposes the exception message.
 
 ### (API 6.3) Report every error at once
 
@@ -512,7 +591,7 @@ to fix everything in one round trip.
 
 For example, a body that sends a read-only field, misses two required fields and contains an
 unknown field answers one `400 Bad Request` with four entries in `errors`: one per field, each with
-its own `code` and `field` (API 6.2).
+its own `code`, `in` and `field` (API 6.2).
 
 > **Note.** Reporting unknown fields together with the validation errors is not the Spring default.
 > Spring Boot configures Jackson to ignore unknown fields, and when they are rejected, Jackson stops
