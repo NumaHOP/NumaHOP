@@ -185,7 +185,7 @@ invalid. Fractional seconds are optional.
 -   A child that only exists through its parent may be nested under it, under the conditions of
     API 2.4.
 
-Simplified example of a document unit:
+Simplified example of a "read" resource json object:
 
 ```json
 {
@@ -193,6 +193,15 @@ Simplified example of a document unit:
     "label": "PGCN-0042 Atlas de la Loire",
     "library": { "id": "lib-1", "label": "BM Angers" },
     "project": { "id": "prj-7", "label": "Cartes anciennes 2026" }
+}
+```
+
+Simplified example of a write ressource json object:
+```json
+{
+    "id": "du-42",
+    "label": "PGCN-0042 Atlas de la Loire",
+    "libraryId": "lib-1",
 }
 ```
 
