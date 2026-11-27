@@ -152,7 +152,6 @@ Disallowed: `/<parent>/{id}/<child>/{childId}/<grandchild>[/{grandchildId}]`.
 | Relation, write/filter | `<name>Id`                                                                                                | `libraryId`, `parentId`                                                 |
 | Audit fields           | `createdAt`, `lastModifiedAt`, `createdBy`, `lastModifiedBy`                                              |                                                                         |
 | Lifecycle              | Field `status`, enum `<Resource>Status`; a resource has either a `status` or an `active` flag, never both | `DocUnitStatus`                                                         |
-| Workflow step          | `workflowStep`; enums `WorkflowStepKey`, `WorkflowStepStatus`                                             | The word "state" is not used in identifiers (fields, enums, parameters) |
 | Booleans               | Adjective or participle, no `is` prefix; `has<Noun>` for derived existence                                | `active`, `archived`, `hasDigitalDocuments`                             |
 
 ### (API 3.2) Dates
