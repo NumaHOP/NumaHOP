@@ -350,7 +350,8 @@ A list of resources is never a report: it is a search on the collection, with fi
 
 Read-only vocabularies are served as `GET /<vocabulary>`, e.g. `/genres`,
 `/languages`. They are not paginated: the response is a bare JSON array, without the page
-envelope (API 3.5).
+envelope (API 3.5). The order of the array is fixed and documented (the domain order, or by
+`label`); there is no `sort` parameter.
 
 ### (API 4.8) Only the operations the domain allows
 
@@ -430,6 +431,9 @@ A filter is repeatable only where a screen needs a multi-select. Arrays are seri
 
 `page` is zero-based, default 0. `size` goes from 1 to 1000, default 20.
 
+`page`, `size` and `sort` (API 5.5) exist on every paginated search, and only there. Reads of
+one item or of a part return a single object; reference data (API 4.7) is not paginated.
+
 ### (API 5.5) Sort
 
 `sort=-createdAt,label`: comma-separated keys, applied in order; `-` before a
@@ -437,6 +441,9 @@ key sorts it descending. The keys are public property names, listed per
 endpoint; the server maps them to the persistence paths. An unknown key answers
 `400 Bad Request`. A relation key is the name of the relation (`author`) and sorts by
 the `label` of its reference (API 3.3).
+
+Each search documents its default order, used when `sort` is absent. The server always adds `id`
+as the last key, so that items with equal values keep the same order from one page to the next.
 
 ### (API 5.6) Date ranges
 
