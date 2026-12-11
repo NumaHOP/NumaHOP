@@ -83,6 +83,80 @@ Shared fields are factored with `allOf`, smallest object first, within two separ
 
 `info.license` is `AGPL-3.0-or-later`.
 
+### (API 1.6) Evolution
+
+The API has no version (API 2.1): a release never breaks a client written for an earlier one.
+
+**Allowed in any release:**
+
+-   a new endpoint or operation;
+-   a new optional query parameter or request field, whose default reproduces the behavior from
+    before it existed (API 4.1);
+-   a new field in a response;
+-   a new value in a response enum, a new error code for a new case.
+
+**Breaking, never done in place:**
+
+-   removing or renaming an endpoint, an operation, a field or a parameter (a rename is a removal);
+-   changing the type or the format of a field or a parameter;
+-   making an input required, or a validation stricter (a lower maximum, a narrower pattern);
+-   changing a default value, the default order of a search, or the limits of `size` (API 5.4);
+-   changing the status code or the error code of an existing case;
+-   adding a security requirement to an operation;
+-   omitting a field that was sent as `null`, or the reverse (API 4.1).
+
+To replace an element, add the new one next to it and deprecate the old one (below).
+
+**Not part of the contract.** Clients do not depend on:
+
+-   the text of `title`, `detail` and `message`: only `code`, `in`, `field` and `params` count
+    (API 6.2);
+-   the order of the properties of an object;
+-   the format and length of ids (API 3.1);
+-   headers the spec does not declare, and response times.
+
+**Enums.** Clients ignore unknown fields in a response and accept unknown enum values. An enum
+that appears in a response is declared open, with `x-extensible-enum` instead of `enum`:
+
+```yaml
+BookStatus:
+    type: string
+    x-extensible-enum: [DRAFT, PUBLISHED, OUT_OF_PRINT]
+```
+
+An enum used only in requests keeps `enum`: values may be added, never removed.
+
+**Fields on both sides.** A field with the same name in a request and in a response has the same
+type, format and limits in both, and a change to it must be allowed in both directions. In the
+same way, `authorId` in a request has the type of `author.id` in a response (API 3.3).
+
+**Newer clients, older servers.** Requests stay strict (API 3.6, API 5.1): a client that sends a
+field added in a later release to an older instance gets a `400`. Every element added after the
+first release carries `x-since` with the release that added it. `GET /info` returns the release of
+the instance, so that a client checks it before using a newer element. It is the one route of the
+API that answers without authentication: the security configuration lets it through, although
+`/api/**` is authenticated (API 2.1). Its response:
+
+```json
+{ "release": "26.09" }
+```
+
+**Deprecation.** Releases are named `YY.MM`, two a year, in March and September; patch releases do
+not count. If that cadence changes, this rule is revisited.
+
+-   A deprecated element carries `deprecated: true`, `x-deprecated-in` with the release that
+    deprecated it, and `x-sunset` with the first day of the month of the release 4 releases later:
+
+    ```yaml
+    deprecated: true
+    x-deprecated-in: '26.09'
+    x-sunset: '2028-09-01'
+    ```
+
+-   It is removed at the earliest in that release (28.09 in the example), never before.
+-   A response to a request that uses it sends `Deprecation` ([RFC 9745][rfc9745]) with the date of
+    the deprecating release and `Sunset` ([RFC 8594][rfc8594]) with the `x-sunset` date.
+
 ## (API 2) URLs
 
 ### (API 2.1) Base URL
@@ -625,8 +699,8 @@ Example of a business rule: a `POST /books` whose `authorId` names no author (AP
 
 The error responses are shared in `components/responses/*`.
 
-`ValidationError.code` is `type: string`. The known values are listed in the `ErrorCode` schema,
-for documentation only: adding a code must not break clients that deserialize enums strictly.
+The `code` of an entry is `type: string`. The known values are listed in the `ErrorCode` schema,
+an extensible enum (API 1.6): new codes are added without breaking clients.
 
 > **Note.** The errors of this API are written by a `@RestControllerAdvice` restricted to its controllers
 > (`basePackages`) with `@Order(HIGHEST_PRECEDENCE)`, so the legacy handler is left unchanged. It
@@ -727,3 +801,5 @@ Topics this guide leaves open. Each is settled, and written here, when the first
 
 [oas_spec]: https://spec.openapis.org/oas/v3.1.1.html
 [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
+[rfc8594]: https://www.rfc-editor.org/rfc/rfc8594
+[rfc9745]: https://www.rfc-editor.org/rfc/rfc9745
