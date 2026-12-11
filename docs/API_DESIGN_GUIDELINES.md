@@ -2,6 +2,9 @@
 
 The OpenAPI specification is located in `src/main/resources/openapi/`.
 
+The resources in this guide (authors, books, chapters, genres) are illustrative. They show the
+rules; the names of NumaHOP resources are chosen when each module is specified.
+
 ## (API 1) Specification
 
 ### (API 1.1) Specification first OpenAPI 3.1
@@ -20,39 +23,39 @@ This allows to not break the contract without changing the spec first.
 | `components/responses/*.yaml` | Error responses shared by every operation (API 6.2)                                              |
 | `config-*.yaml`               | configuration for the code generators                                                            |
 
--   `<module>` is the collection name (`doc-units`, `projects`).
+-   `<module>` is the collection name (`books`, `authors`).
 -   `<op>` is the operationId without the resource, in kebab-case, with `-by-id` appended when the
     path contains `{id}`:
 
-    | Operation                    | operationId         | File                                     |
-    | ---------------------------- | ------------------- | ---------------------------------------- |
-    | `GET /doc-units`             | `searchDocUnit`     | `paths/doc-units/search.yaml`            |
-    | `POST /doc-units`            | `createDocUnit`     | `paths/doc-units/create.yaml`            |
-    | `GET /doc-units/{id}`        | `getDocUnit`        | `paths/doc-units/get-by-id.yaml`         |
-    | `PUT /doc-units/{id}`        | `updateDocUnit`     | `paths/doc-units/update-by-id.yaml`      |
-    | `PUT /doc-units/{id}/lock`   | `updateDocUnitLock` | `paths/doc-units/update-lock-by-id.yaml` |
-    | `POST /doc-units/batch`      | `batchDocUnit`      | `paths/doc-units/batch.yaml`             |
-    | `POST /projects/{id}/cancel` | `cancelProject`     | `paths/projects/cancel-by-id.yaml`       |
+    | Operation                  | operationId       | File                                  |
+    | -------------------------- | ----------------- | ------------------------------------- |
+    | `GET /books`               | `searchBook`      | `paths/books/search.yaml`             |
+    | `POST /books`              | `createBook`      | `paths/books/create.yaml`             |
+    | `GET /books/{id}`          | `getBook`         | `paths/books/get-by-id.yaml`          |
+    | `PUT /books/{id}`          | `updateBook`      | `paths/books/update-by-id.yaml`       |
+    | `PUT /books/{id}/cover`    | `updateBookCover` | `paths/books/update-cover-by-id.yaml` |
+    | `POST /books/batch`        | `batchBook`       | `paths/books/batch.yaml`              |
+    | `POST /books/{id}/publish` | `publishBook`     | `paths/books/publish-by-id.yaml`      |
 
 -   `openapi.yaml` lists every path and points each method to its file. Parameters shared by all the
     operations of a path (`{id}`) are declared there, at the path level.
--   A component goes in the module of the resource it describes (`LibraryReference` in
-    `components/libraries/`), even when another module uses it.
+-   A component goes in the module of the resource it describes (`AuthorReference` in
+    `components/authors/`), even when another module uses it.
 -   Every component must be registered in the root `components`.
 
 ### (API 1.3) Naming of spec artifacts
 
-| Element                      | Rule                                                                                                                                                                      | Example                                                                                                                                                                                         |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tags                         | camelCase singular                                                                                                                                                        | `docUnit`, generating `DocUnitApi`                                                                                                                                                              |
-| operationId                  | `<op><Resource>[<SubResource>]`, resource singular                                                                                                                        | `searchDocUnit`, `getDocUnit`, `createDocUnit`, `updateDocUnit`, `deleteDocUnit`, `batchDocUnit`, `getDocUnitLock`, `cancelProject`                                                             |
-| Request and response schemas | `<Op><Resource>[<SubResource>]<Direction>`. `<Op>` is `Search`, `Get`, `Create`, `Update`, `Delete`, `Batch` or the action name; `<Direction>` is `Request` or `Response` | `SearchDocUnitResponse`, `GetDocUnitResponse`, `CreateDocUnitRequest`, `UpdateDocUnitRequest`, `BatchDocUnitRequest`, `GetDocUnitLockResponse`, `CancelProjectRequest`, `CancelProjectResponse` |
-| Resource schemas             | No prefix                                                                                                                                                                 | `DocUnit`, `DocUnitSummary`, `ProjectStatus`                                                                                                                                                    |
-| Relation in schemas          | `<Resource>Reference` (API 3.3)                                                                                                                                           | `LibraryReference`, `ProjectReference`                                                                                                                                                          |
+| Element                      | Rule                                                                                                                                                                      | Example                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags                         | camelCase singular                                                                                                                                                        | `book`, generating `BookApi`                                                                                                                       |
+| operationId                  | `<op><Resource>[<SubResource>]`, resource singular                                                                                                                        | `searchBook`, `getBook`, `createBook`, `updateBook`, `deleteBook`, `batchBook`, `getBookCover`, `publishBook`                                      |
+| Request and response schemas | `<Op><Resource>[<SubResource>]<Direction>`. `<Op>` is `Search`, `Get`, `Create`, `Update`, `Delete`, `Batch` or the action name; `<Direction>` is `Request` or `Response` | `SearchBookResponse`, `GetBookResponse`, `CreateBookRequest`, `UpdateBookRequest`, `BatchBookRequest`, `PublishBookRequest`, `PublishBookResponse` |
+| Resource schemas             | No prefix                                                                                                                                                                 | `Book`, `BookSummary`, `BookStatus`                                                                                                                |
+| Relation in schemas          | `<Resource>Reference` (API 3.3)                                                                                                                                           | `AuthorReference`, `BookReference`                                                                                                                 |
 
 A resource schema is never the body of an operation: the body is always a schema named after the
 rule above. Resource schemas still exist, and the response bodies are composed from them (API 1.4). For
-example, `GetDocUnitResponse` is built `allOf` `DocUnit`.
+example, `GetBookResponse` is built `allOf` `Book`.
 
 ### (API 1.4) Composing schemas
 
@@ -91,11 +94,11 @@ Any controller not part of the public api lives under `/api_int`.
 
 ### (API 2.2) Collections and items
 
-Collections are kebab-case plural nouns: `/doc-units`, `/bibliographic-records`,
-`/multi-lot-deliveries`. An item is `/<collection>/{id}`.
+Collections are kebab-case plural nouns: `/books`, `/authors`, `/literary-awards`. An item is
+`/<collection>/{id}`.
 
 The item of a top-level collection is always `{id}`. The item of a nested child is
-`{<child>Id}`, singular camelCase (`/digital-documents/{id}/pages/{pageId}`, API 2.4).
+`{<child>Id}`, singular camelCase (`/books/{id}/chapters/{chapterId}`, API 2.4).
 
 ### (API 2.3) One route, one functionality
 
@@ -108,16 +111,16 @@ Each functionality has exactly one route, and each route does exactly one thing.
    the CRUD methods on the collection or the item (API 4.1), or a verb action
    `POST /<collection>/{id}/<verb>` (API 4.2). When the action targets one item, its id is in
    the path.
-3. **Asking about the state.** The state of a resource (finished, locked, valid…) is a field
+3. **Asking about the state.** The state of a resource (published, archived, valid…) is a field
    of the resource, read with `GET /<collection>/{id}`.
 
-| Functionality                      | Route                                    | Rule |
-| ---------------------------------- | ---------------------------------------- | ---- |
-| List the lots of a project         | `GET /lots?projectId=<id>`               | 1    |
-| Read a lot                         | `GET /lots/{id}`                         | 1    |
-| Cancel a project                   | `POST /projects/{id}/cancel`             | 2    |
-| Process an operation               | `POST /operations/{id}/process`          | 2    |
-| Check whether an operation is done | field `status` of `GET /operations/{id}` | 3    |
+| Functionality                     | Route                               | Rule |
+| --------------------------------- | ----------------------------------- | ---- |
+| List the books of an author       | `GET /books?authorId=<id>`          | 1    |
+| Read a book                       | `GET /books/{id}`                   | 1    |
+| Publish a book                    | `POST /books/{id}/publish`          | 2    |
+| Archive an author                 | `POST /authors/{id}/archive`        | 2    |
+| Check whether a book is published | field `status` of `GET /books/{id}` | 3    |
 
 ### (API 2.4) Nesting
 
@@ -126,10 +129,9 @@ A path may be nested under an item only in these two cases:
 1. **A part of the resource**: it belongs to one resource, has no id of its own,
    and exists at most once per resource. It is either a group of the resource's
    fields read and written together, or a single object attached to the
-   resource, such as a lock or a file. Examples: `/doc-units/{id}/lock`,
-   `/libraries/{id}/logo`, `/users/{id}/signature`.
-2. **A child that only exists through its parent**: digital document pages, per-page checks, import items,
-   condition report details and attachments, library parameters. If the child
+   resource, such as a file. Examples: `/books/{id}/cover`,
+   `/authors/{id}/portrait`.
+2. **A child that only exists through its parent**: the chapters of a book. If the child
    also has a top-level `GET /<child>`, it cannot be nested. A nested child has
    no children of its own: a path holds at most two levels of collections. A
    child that needs its own children becomes a top-level collection, filtered by
@@ -144,19 +146,19 @@ Disallowed: `/<parent>/{id}/<child>/{childId}/<grandchild>[/{grandchildId}]`.
 
 ### (API 3.1) Field naming
 
-| Element                | Rule                                                                                                      | Example                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Properties, parameters | camelCase                                                                                                 | `pgcnId`                                                                |
-| Primary key            | `id`                                                                                                      |                                                                         |
-| Relation, read         | `<name>`, a `<Resource>Reference` (API 3.3)                                                               | `library`, `parent`                                                     |
-| Relation, write/filter | `<name>Id`                                                                                                | `libraryId`, `parentId`                                                 |
-| Audit fields           | `createdAt`, `lastModifiedAt`, `createdBy`, `lastModifiedBy`                                              |                                                                         |
-| Lifecycle              | Field `status`, enum `<Resource>Status`; a resource has either a `status` or an `active` flag, never both | `DocUnitStatus`                                                         |
-| Booleans               | Adjective or participle, no `is` prefix; `has<Noun>` for derived existence                                | `active`, `archived`, `hasDigitalDocuments`                             |
+| Element                | Rule                                                                                                      | Example                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Properties, parameters | camelCase                                                                                                 | `originalTitle`                     |
+| Primary key            | `id`                                                                                                      |                                     |
+| Relation, read         | `<name>`, a `<Resource>Reference` (API 3.3)                                                               | `author`, `genre`                   |
+| Relation, write/filter | `<name>Id`                                                                                                | `authorId`, `genreId`               |
+| Audit fields           | `createdAt`, `lastModifiedAt`, `createdBy`, `lastModifiedBy`                                              |                                     |
+| Lifecycle              | Field `status`, enum `<Resource>Status`; a resource has either a `status` or an `active` flag, never both | `BookStatus`                        |
+| Booleans               | Adjective or participle, no `is` prefix; `has<Noun>` for derived existence                                | `active`, `archived`, `hasChapters` |
 
 ### (API 3.2) Dates
 
-Timestamps (audit fields, export dates) are `date-time`. Date-only domain fields (project dates)
+Timestamps (audit fields, the time a book was published) are `date-time`. Date-only domain fields (a birth date)
 and the range filters (API 5.6) are `date`.
 
 Both are written in ISO 8601 form, which is what the OpenAPI formats expect:
@@ -175,32 +177,32 @@ invalid. Fractional seconds are optional.
     `<Resource>Reference` schema: `{id, label}`, nothing else. `label` is the display name of
     the resource, computed by the server.
 -   **Read.** In a response, both in `<Resource>` and in `<Resource>Summary`, a relation is a
-    field `<name>` of type `<Resource>Reference` (`library`, `project`, `parent`). A reference never
+    field `<name>` of type `<Resource>Reference` (`author`, `genre`, `book`). A reference never
     embeds a summary or a full resource: following a relation never pulls the related
     resource's own relations.
 -   **Write and filter.** In a request body and in query parameters, a relation is the
-    `<name>Id` field (`libraryId`, `projectId`, `parentId`) (API 3.6, API 5.2). The reference is
+    `<name>Id` field (`authorId`, `genreId`, `bookId`) (API 3.6, API 5.2). The reference is
     read-only and never appears in a request.
 -   A child that only exists through its parent may be nested under it, under the conditions of
     API 2.4.
 
-Simplified example of a "read" resource json object:
+Simplified example of a book in a response:
 
 ```json
 {
-    "id": "du-42",
-    "label": "PGCN-0042 Atlas de la Loire",
-    "library": { "id": "lib-1", "label": "BM Angers" },
-    "project": { "id": "prj-7", "label": "Cartes anciennes 2026" }
+    "id": "0b8e4a7d-5c3f-4f21-8d6e-9a1b2c3d4e5f",
+    "label": "Around the World in Eighty Days",
+    "author": { "id": "6f1c2b9e-3d4a-4e8b-9a7c-1b2d3e4f5a60", "label": "Jules Verne" },
+    "genre": { "id": "c4d5e6f7-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "label": "Adventure" }
 }
 ```
 
-Simplified example of a write ressource json object:
+The same book in the body of `PUT /books/{id}`: the writable fields only, relations as `<name>Id`:
+
 ```json
 {
-    "id": "du-42",
-    "label": "PGCN-0042 Atlas de la Loire",
-    "libraryId": "lib-1",
+    "label": "Around the World in Eighty Days",
+    "genreId": "c4d5e6f7-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
 }
 ```
 
@@ -226,7 +228,7 @@ no summary (API 3.4):
 
 ```json
 {
-    "content": [{ "id": "du-42", "label": "PGCN-0042 Atlas de la Loire" }],
+    "content": [{ "id": "0b8e4a7d-5c3f-4f21-8d6e-9a1b2c3d4e5f", "label": "Around the World in Eighty Days" }],
     "page": { "number": 0, "size": 20, "totalElements": 134, "totalPages": 7 }
 }
 ```
@@ -235,8 +237,8 @@ no summary (API 3.4):
 
 -   **Strict.** An unknown field answers `400 Bad Request` (`errors[].code = UNKNOWN_FIELD`, with `in = body` and `field`, API 6.2).
 -   **No read-only fields in requests.** Request schemas do not contain `id`, the audit fields, or
-    relations that cannot be written. For example, `UpdateDocUnitRequest` has no `libraryId`, because
-    a doc unit cannot change library. Sending such a field is an unknown field.
+    relations that cannot be written. For example, `UpdateBookRequest` has no `authorId`, because
+    a book cannot change author. Sending such a field is an unknown field.
 -   **The path is the identity.** In an operation on an item (`/<collection>/{id}…`), the `{id}` of
     the path is the only id: the request body never carries one. Only operations on a collection,
     such as a batch (API 4.3), carry ids in the body.
@@ -264,9 +266,9 @@ no summary (API 3.4):
 
 Examples:
 
--   `PUT /doc-units/{id}/lock`, `DELETE /doc-units/{id}/lock`
--   `POST /projects/{id}/cancel`: it also cancels the workflows of the project's lots
--   `POST /lots/{id}/validate`: it starts the workflow
+-   `PUT /books/{id}/cover`, `DELETE /books/{id}/cover`
+-   `POST /books/{id}/publish`: it also publishes the chapters of the book
+-   `POST /authors/{id}/archive`: it also archives the books of the author
 
 Create a sub-resource only when a screen edits that part on its own; otherwise the full `PUT`
 covers it. A field exposed as a sub-resource is not part of `Update<Resource>Request`: it is
@@ -274,7 +276,7 @@ written through its sub-resource only.
 
 `PUT` is reserved for updates without side effects on other resources, on the resource (API 4.1)
 or on one of its parts: it stores the values the client sends. The server may only fill the fields
-it maintains itself, such as the audit fields or the owner and date of a lock. An update that
+it maintains itself, such as the audit fields. An update that
 changes other resources is a verb action. A state transition is therefore always an action, never
 a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status` is read-only.
 
@@ -300,7 +302,7 @@ a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status`
 
 ### (API 4.4) Files
 
-A file or another representation is a sub-resource (`GET /lots/{id}/slip`). The format is chosen by
+A file or another representation is a sub-resource (`GET /books/{id}/cover`). The format is chosen by
 the `Accept` header only (`text/csv`, `application/pdf`…); an unsupported format answers `406 Not Acceptable`. The
 format is never in the path (`/csv/{id}`) or in a query parameter.
 
@@ -320,8 +322,8 @@ A list of resources is never a report: it is a search on the collection, with fi
 
 ### (API 4.7) Reference data
 
-Read-only vocabularies are served as `GET /<vocabulary>`, e.g. `/authorizations`,
-`/ocr-languages`. They are not paginated: the response is a bare JSON array, without the page
+Read-only vocabularies are served as `GET /<vocabulary>`, e.g. `/genres`,
+`/languages`. They are not paginated: the response is a bare JSON array, without the page
 envelope (API 3.5).
 
 ### (API 4.8) Only the operations the domain allows
@@ -329,8 +331,8 @@ envelope (API 3.5).
 A module exposes only the operations its domain allows. No operation is declared
 just to answer `405 Method Not Allowed`.
 
-For example, digital documents are created by delivery
-processing, so `/digital-documents` has no `POST` and no `DELETE`; detaching
+For example, chapters are created by importing a manuscript, so
+`/books/{id}/chapters` has no `POST` and no `DELETE`; withdrawing a chapter
 goes through an action (API 4.2).
 
 ### (API 4.9) PATCH
@@ -344,7 +346,7 @@ by its path, applied in order and atomically.
 
 ```json
 [
-    { "op": "replace", "path": "/label", "value": "Atlas de la Loire" },
+    { "op": "replace", "path": "/label", "value": "Around the World in Eighty Days" },
     { "op": "remove", "path": "/description" }
 ]
 ```
@@ -363,8 +365,8 @@ by its path, applied in order and atomically.
 | Parameter not declared in the spec | `400 Bad Request`               |
 
 Why undeclared parameters are rejected: an unknown parameter is almost always a typo or a filter
-the endpoint does not have. If the server ignored it, `GET /doc-units?projectID=…` (wrong case)
-would return the doc units of every project, and the client would not notice. A `400` makes the
+the endpoint does not have. If the server ignored it, `GET /books?authorID=…` (wrong case)
+would return the books of every author, and the client would not notice. A `400` makes the
 mistake visible on the first call.
 
 > **Note.** These checks are not the Spring default. Spring ignores undeclared parameters,
@@ -378,25 +380,25 @@ mistake visible on the first call.
 
 When a module has one of these concepts, it uses this name:
 
-| Concept           | Name                                                                                   | Rule                                                            |
-| ----------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Free text         | `q`                                                                                    | Each module documents the fields searched                       |
-| Page              | `page`                                                                                 | API 5.4                                                         |
-| Page size         | `size`                                                                                 | API 5.4                                                         |
-| Sort              | `sort`                                                                                 | API 5.5                                                         |
-| Relation          | `libraryId`, `projectId`, `lotId`, `trainId`, `deliveryId`, `providerId`, `docUnitId`… | Filter name = property name                                     |
-| Known ids         | `id`                                                                                   | Repeatable                                                      |
-| Lifecycle         | `status`                                                                               | Enum of the resource (API 3.1)                                  |
-| Active            | `active`                                                                               | API 5.7                                                         |
-| Audit dates       | `createdAtFrom`, `createdAtTo`, `lastModifiedAtFrom`, `lastModifiedAtTo`               | API 5.6                                                         |
-| Other date ranges | `<field>From`, `<field>To`                                                             | Named after the real field: `receptionDateFrom`, `returnDateTo` |
+| Concept           | Name                                                                     | Rule                                                         |
+| ----------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Free text         | `q`                                                                      | Each module documents the fields searched                    |
+| Page              | `page`                                                                   | API 5.4                                                      |
+| Page size         | `size`                                                                   | API 5.4                                                      |
+| Sort              | `sort`                                                                   | API 5.5                                                      |
+| Relation          | `authorId`, `genreId`, `bookId`…                                         | Filter name = property name                                  |
+| Known ids         | `id`                                                                     | Repeatable                                                   |
+| Lifecycle         | `status`                                                                 | Enum of the resource (API 3.1)                               |
+| Active            | `active`                                                                 | API 5.7                                                      |
+| Audit dates       | `createdAtFrom`, `createdAtTo`, `lastModifiedAtFrom`, `lastModifiedAtTo` | API 5.6                                                      |
+| Other date ranges | `<field>From`, `<field>To`                                               | Named after the real field: `birthDateFrom`, `publishedAtTo` |
 
 Module-specific parameters follow the same naming rules.
 
 ### (API 5.3) Multi-valued parameters
 
 A filter is repeatable only where a screen needs a multi-select. Arrays are serialized with
-`style: form`, `explode: true`, stated explicitly: `?libraryId=a&libraryId=b`.
+`style: form`, `explode: true`, stated explicitly: `?genreId=a&genreId=b`.
 
 ### (API 5.4) Pagination
 
@@ -407,7 +409,7 @@ A filter is repeatable only where a screen needs a multi-select. Arrays are seri
 `sort=-createdAt,label`: comma-separated keys, applied in order; `-` before a
 key sorts it descending. The keys are public property names, listed per
 endpoint; the server maps them to the persistence paths. An unknown key answers
-`400 Bad Request`. A relation key is the name of the relation (`library`) and sorts by
+`400 Bad Request`. A relation key is the name of the relation (`author`) and sorts by
 the `label` of its reference (API 3.3).
 
 ### (API 5.6) Date ranges
@@ -443,8 +445,8 @@ no default.
 | Long operation or batch accepted                               | `202 Accepted`, the body carries the `jobId` |
 | Unsupported `Accept`                                           | `406 Not Acceptable`                         |
 
-For example, cancelling a project that is already closed answers `409`: its own `status` forbids
-it. Validating a lot that holds no doc unit answers `422`: the lot's status allows it, but a
+For example, publishing a book that is already published answers `409`: its own `status` forbids
+it. Publishing a book that has no chapter answers `422`: the book's status allows it, but a
 condition on other resources fails.
 
 ### (API 6.2) Error format
@@ -484,8 +486,8 @@ Every error carries `errors`, whatever its status: a client reads the cause of a
 The codes in the examples below illustrate the format. The reference list is the `ErrorCode`
 schema.
 
-Example in the body: a `POST /doc-units` whose body sends the read-only `id`, misses the required
-`label` and `libraryId`, and contains the misspelled field `projectID` (API 6.3):
+Example in the body: a `POST /books` whose body sends the read-only `id`, misses the required
+`label` and `authorId`, and contains the misspelled field `genreID` (API 6.3):
 
 ```json
 {
@@ -493,7 +495,7 @@ Example in the body: a `POST /doc-units` whose body sends the read-only `id`, mi
     "title": "Bad Request",
     "status": 400,
     "detail": "The request body has 4 invalid fields.",
-    "instance": "/api/v2/rest/doc-units",
+    "instance": "/api/v2/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_FIELD",
@@ -510,20 +512,20 @@ Example in the body: a `POST /doc-units` whose body sends the read-only `id`, mi
         {
             "code": "REQUIRED_FIELD",
             "in": "body",
-            "field": "libraryId",
+            "field": "authorId",
             "message": "The field is required."
         },
         {
             "code": "UNKNOWN_FIELD",
             "in": "body",
-            "field": "projectID",
+            "field": "genreID",
             "message": "The field is not declared in the schema."
         }
     ]
 }
 ```
 
-Example in the query: `GET /doc-units?projectID=prj-7&size=5000` (API 5.1, API 5.4):
+Example in the query: `GET /books?authorID=6f1c2b9e-3d4a-4e8b-9a7c-1b2d3e4f5a60&size=5000` (API 5.1, API 5.4):
 
 ```json
 {
@@ -531,26 +533,26 @@ Example in the query: `GET /doc-units?projectID=prj-7&size=5000` (API 5.1, API 5
     "title": "Bad Request",
     "status": 400,
     "detail": "The request has 2 invalid query parameters.",
-    "instance": "/api/v2/rest/doc-units",
+    "instance": "/api/v2/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_FIELD",
             "in": "query",
-            "field": "projectID",
+            "field": "authorID",
             "message": "The parameter is not declared in the specification."
         },
         {
-            "code": "MAX_QUERY_SIZE",
+            "code": "MAX_VALUE",
             "in": "query",
             "field": "size",
-            "params": { "max": 10000 },
+            "params": { "max": 1000 },
             "message": "The value must be at most 1000."
         }
     ]
 }
 ```
 
-Example of a business rule: a `POST /doc-units` whose `libraryId` names no library (API 6.1):
+Example of a business rule: a `POST /books` whose `authorId` names no author (API 6.1):
 
 ```json
 {
@@ -558,14 +560,14 @@ Example of a business rule: a `POST /doc-units` whose `libraryId` names no libra
     "title": "Unprocessable Content",
     "status": 422,
     "detail": "The request refers to a resource that does not exist.",
-    "instance": "/api/v2/rest/doc-units",
+    "instance": "/api/v2/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_REFERENCE",
             "in": "body",
-            "field": "libraryId",
-            "params": { "value": "lib-99" },
-            "message": "No library has this id."
+            "field": "authorId",
+            "params": { "value": "7d9c8b6a-5e4f-4a3b-9c2d-1e0f9a8b7c6d" },
+            "message": "No author has this id."
         }
     ]
 }
@@ -611,7 +613,7 @@ its own `code`, `in` and `field` (API 6.2).
 Errors that prevent reading the request answer alone, with a single entry in `errors`:
 
 -   a body that is not valid JSON;
--   a body value of the wrong type (`"libraryId": 12`, a malformed date);
+-   a body value of the wrong type (`"authorId": 12`, a malformed date);
 -   a query parameter value of the wrong type (`?page=abc`).
 
 The value cannot be read, so the other checks cannot run on it.
