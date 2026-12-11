@@ -271,6 +271,17 @@ no summary (API 3.4):
 
 `PUT` replaces all the writable fields of the resource. Status codes are in API 6.1.
 
+Presence of the fields:
+
+-   **In a `PUT`, a missing writable field takes its default value**, declared with `default` in
+    the spec. A writable field without a default is `required`.
+-   **`null` clears a field.** Only fields declared nullable (`type: [string, "null"]`) accept it.
+-   **A response sends every field its schema declares.** An empty value is `null`, never an
+    omitted field: absence carries no meaning.
+-   **A writable field added after the first release is optional**, and its default reproduces the
+    behavior from before the field existed. A client written before the field keeps working
+    (API 1.6).
+
 ### (API 4.2) Sub-resources and actions
 
 | Change                                       | Shape                                                         | Returns                                                  |
@@ -290,8 +301,8 @@ written through its sub-resource only.
 
 `PUT` is reserved for updates without side effects on other resources, on the resource (API 4.1)
 or on one of its parts: it stores the values the client sends. The server may only fill the fields
-it maintains itself, such as the audit fields. An update that
-changes other resources is a verb action. A state transition is therefore always an action, never
+it maintains itself, such as the audit fields. An update that changes other resources is a verb
+action. A state transition is therefore always an action, never
 a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status` is read-only.
 
 ### (API 4.3) Bulk operations
