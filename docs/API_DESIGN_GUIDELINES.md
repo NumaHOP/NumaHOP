@@ -302,8 +302,9 @@ returns the full `<Resource>`.
 1. At most one summary per resource. A resource whose full schema holds nested collections
    always has a summary (see 3).
 2. Summary ⊂ full: every field of the summary exists in the full schema with the same name and type.
-3. The summary carries the id, the label, the fields shown in list columns and used to sort or
-   filter, and the relations as `<Resource>Reference` (API 3.3). Never nested collections.
+3. The summary carries the id, the label, the `etag` (API 4.10), the fields shown in list columns
+   and used to sort or filter, and the relations as `<Resource>Reference` (API 3.3). Never nested
+   collections.
 4. Composition (API 1.4): `<Resource>Summary` is built `allOf` `<Resource>Reference`, and
    `<Resource>` is built `allOf` `<Resource>Summary` (or `<Resource>Reference` when there is no
    summary).
@@ -384,12 +385,12 @@ a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status`
 -   Route: `POST /<collection>/bulk`, body `Bulk<Resource>Request`.
 -   One `operation` per request:
 
-    | `operation`                             | Body                                             |
-    | --------------------------------------- | ------------------------------------------------ |
-    | `create`                                | `items[]` of `Create<Resource>Request`           |
-    | `update`                                | `items[]` of `Update<Resource>Request` plus `id` |
-    | `delete`                                | `ids[]`                                          |
-    | Module-specific action (e.g. unlinking) | Defined when the module is specified             |
+    | `operation`                             | Body                                                        |
+    | --------------------------------------- | ----------------------------------------------------------- |
+    | `create`                                | `items[]` of `Create<Resource>Request`                      |
+    | `update`                                | `items[]` of `Update<Resource>Request` plus `id` and `etag` |
+    | `delete`                                | `items[]` of `{id, etag}`                                   |
+    | Module-specific action (e.g. unlinking) | Defined when the module is specified                        |
 
 -   A bulk operation is always a long operation: it answers `202 Accepted` (API 6.1). Each item
     succeeds or fails on its own; how the client reads the results is an open question.
@@ -463,6 +464,29 @@ by its path, applied in order and atomically.
     { "op": "remove", "path": "/description" }
 ]
 ```
+
+### (API 4.10) Concurrent changes
+
+Two clients that change the same resource must not overwrite each other without knowing it. The
+API uses the HTTP preconditions:
+
+-   `GET` on an item returns an `ETag`. The tag stands for the writable state of the resource: the
+    fields of its `Update<Resource>Request`. A change to a field the server maintains (a status,
+    the date of an export) does not change it, so a background task does not make a client's
+    change fail. How the tag is computed is left to the implementation.
+-   A part (API 2.4) has its own tag, for its own writable state: changing the cover of a book does
+    not change the tag of the book, and the reverse.
+-   `PUT` and `DELETE` require `If-Match` with that tag. A missing header, or `If-Match: *`,
+    answers `428 Precondition Required` (`PRECONDITION_REQUIRED`). A tag that is no longer current
+    answers `412 Precondition Failed` (`VERSION_MISMATCH`), with no resource in the body: the
+    client reads the resource again with `GET`.
+-   Actions (API 4.2) do not require `If-Match`: the `status` of the resource guards them (API 6.1).
+-   The server compares tags without their `W/` prefix: a proxy that compresses the response turns
+    `"abc"` into `W/"abc"`, and a strict comparison would make every write fail.
+
+The tag appears in a body in two places only: the `etag` of a summary (API 3.4), which a list uses
+for `DELETE` without reading the item first, and the items of a bulk `update` or `delete` (API 4.3).
+A bulk item whose tag is no longer current fails with `VERSION_MISMATCH`; the others are processed.
 
 ## (API 5) Query parameters
 
@@ -563,6 +587,8 @@ no default.
 | Invalid request (query or body)                                          | `400 Bad Request`                                              |
 | Not logged in / not allowed                                              | `401 Unauthorized` / `403 Forbidden`                           |
 | Long operation or bulk accepted                                          | `202 Accepted`, the response tells how to follow the operation |
+| `PUT` or `DELETE` without `If-Match`, or with `*` (API 4.10)             | `428 Precondition Required`                                    |
+| `If-Match` tag no longer current (API 4.10)                              | `412 Precondition Failed`                                      |
 | Unsupported `Accept`                                                     | `406 Not Acceptable`                                           |
 | File larger than the limit                                               | `413 Content Too Large`                                        |
 | File type not handled                                                    | `415 Unsupported Media Type`                                   |
@@ -747,7 +773,9 @@ therefore collected within one stage of the request, and the first stage that fa
 
 1. Authentication and authorization (`401 Unauthorized`, `403 Forbidden`): answered alone.
 2. Validation of the query and the body (`400 Bad Request`): every error of this stage is reported.
-3. Business rules (`404 Not Found`, `409 Conflict`, `422 Unprocessable Content`): reported once validation passes.
+3. Preconditions (`428 Precondition Required`, `412 Precondition Failed`, API 4.10), on an
+   existing resource the user may see: otherwise `404 Not Found`.
+4. Business rules (`409 Conflict`, `422 Unprocessable Content`): reported once the preconditions pass.
 
 > **Note.** This order is not the Spring default. `@RolesAllowed` is enforced by method security,
 > when the controller method is called, so after the body is read and validated: without changes,
