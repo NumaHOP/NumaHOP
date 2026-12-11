@@ -87,10 +87,19 @@ Shared fields are factored with `allOf`, smallest object first, within two separ
 
 ### (API 2.1) Base URL
 
-`/api/v2/rest`. The `/api/` prefix keeps the routes behind the existing Spring Security rules
+`/api/rest`. The `/api/` prefix keeps the routes behind the existing Spring Security rules
 (`/api/**` is authenticated).
 
-Any controller not part of the public api lives under `/api_int`.
+The path carries no version: the API evolves without breaking its clients (API 1.6).
+
+| Prefix        | Content                                                                         |
+| ------------- | ------------------------------------------------------------------------------- |
+| `/api/rest`   | This API                                                                        |
+| `/api/legacy` | The API that predates this guide. No compatibility promise: it changes or goes. |
+| `/api_int`    | Controllers that are not part of a public API                                   |
+
+The legacy API is served under `/api/rest` until it moves to `/api/legacy`. That move comes
+before the first endpoint of this API.
 
 ### (API 2.2) Collections and items
 
@@ -372,7 +381,7 @@ mistake visible on the first call.
 > **Note.** These checks are not the Spring default. Spring ignores undeclared parameters,
 > converts an empty value to `null` (so `?status=` silently means "no filter"), and accepts a repeated
 > non-repeatable parameter without error. Rejecting them requires a `HandlerInterceptor` on
-> `/api/v2/**` that compares the request parameters with the `@RequestParam` of the target method
+> `/api/rest/**` that compares the request parameters with the `@RequestParam` of the target method
 > in `preHandle`. Parameters resolved outside `@RequestParam`, such as a `Pageable`, must be
 > declared to it explicitly.
 
@@ -495,7 +504,7 @@ Example in the body: a `POST /books` whose body sends the read-only `id`, misses
     "title": "Bad Request",
     "status": 400,
     "detail": "The request body has 4 invalid fields.",
-    "instance": "/api/v2/rest/books",
+    "instance": "/api/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_FIELD",
@@ -533,7 +542,7 @@ Example in the query: `GET /books?authorID=6f1c2b9e-3d4a-4e8b-9a7c-1b2d3e4f5a60&
     "title": "Bad Request",
     "status": 400,
     "detail": "The request has 2 invalid query parameters.",
-    "instance": "/api/v2/rest/books",
+    "instance": "/api/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_FIELD",
@@ -560,7 +569,7 @@ Example of a business rule: a `POST /books` whose `authorId` names no author (AP
     "title": "Unprocessable Content",
     "status": 422,
     "detail": "The request refers to a resource that does not exist.",
-    "instance": "/api/v2/rest/books",
+    "instance": "/api/rest/books",
     "errors": [
         {
             "code": "UNKNOWN_REFERENCE",
@@ -578,7 +587,7 @@ The error responses are shared in `components/responses/*`.
 `ValidationError.code` is `type: string`. The known values are listed in the `ErrorCode` schema,
 for documentation only: adding a code must not break clients that deserialize enums strictly.
 
-> **Note.** The v2 errors are written by a `@RestControllerAdvice` restricted to the v2 controllers
+> **Note.** The errors of this API are written by a `@RestControllerAdvice` restricted to its controllers
 > (`basePackages`) with `@Order(HIGHEST_PRECEDENCE)`, so the legacy handler is left unchanged. It
 > builds a `ProblemDetail` and sets `errors` with `setProperty`. Each source needs its own mapping:
 >
@@ -588,10 +597,10 @@ for documentation only: adding a code must not break clients that deserialize en
 > -   **Query.** `HandlerMethodValidationException` holds the `@RequestParam` errors. `field` is the
 >     name of the `@RequestParam`, not the name of the Java parameter. The checks of API 5.1 come
 >     from the `HandlerInterceptor`, which already works with the public names.
-> -   **Business rules.** The services throw a v2 exception that carries the status and the entries.
+> -   **Business rules.** The services throw an exception of this API that carries the status and the entries.
 > -   **`401` and `403`.** Spring Security answers them in its filter chain, before the advice is
 >     reached. They require an `AuthenticationEntryPoint` and an `AccessDeniedHandler` on
->     `/api/v2/**` that write the problem with its entry.
+>     `/api/rest/**` that write the problem with its entry.
 > -   **`406` and `5xx`.** Handled by the advice. A `5xx` entry never exposes the exception message.
 
 ### (API 6.3) Report every error at once
@@ -607,7 +616,7 @@ its own `code`, `in` and `field` (API 6.2).
 > Spring Boot configures Jackson to ignore unknown fields, and when they are rejected, Jackson stops
 > at the first one, before Bean Validation runs. It requires a Jackson
 > `DeserializationProblemHandler` that records each unknown field and skips it, active on
-> `/api/v2/**` only since the `ObjectMapper` is shared with the legacy API. A validator registered
+> `/api/rest/**` only since the `ObjectMapper` is shared with the legacy API. A validator registered
 > through `@InitBinder` then adds the recorded fields to the Bean Validation errors.
 
 Errors that prevent reading the request answer alone, with a single entry in `errors`:
@@ -628,7 +637,7 @@ therefore collected within one stage of the request, and the first stage that fa
 > **Note.** This order is not the Spring default. `@RolesAllowed` is enforced by method security,
 > when the controller method is called, so after the body is read and validated: without changes,
 > a user without the role sending an invalid body gets a `400` instead of a `403`. Checking the
-> authorization first requires a `HandlerInterceptor` on `/api/v2/**` that evaluates the
+> authorization first requires a `HandlerInterceptor` on `/api/rest/**` that evaluates the
 > `@RolesAllowed` of the target method in `preHandle`, before the arguments are resolved.
 
 ## (API 7) Security
