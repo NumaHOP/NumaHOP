@@ -476,22 +476,22 @@ no default.
 
 ### (API 6.1) Status codes
 
-| Case                                                           | Code                                                           |
-| -------------------------------------------------------------- | -------------------------------------------------------------- |
-| Create                                                         | `201 Created` + `Location`, no body                            |
-| Get, sub-resource read, action                                 | `200 OK`                                                       |
-| Update, sub-resource write                                     | `204 No Content`                                               |
-| Delete                                                         | `204 No Content`                                               |
-| Unknown id, absent sub-resource                                | `404 Not Found`                                                |
-| Delete of a resource in use                                    | `409 Conflict`                                                 |
-| Action not allowed by the resource's own `status`              | `409 Conflict`                                                 |
-| Action whose condition on other resources or on the body fails | `422 Unprocessable Content`                                    |
-| Invalid request (query or body)                                | `400 Bad Request`                                              |
-| Not logged in / not allowed                                    | `401 Unauthorized` / `403 Forbidden`                           |
-| Long operation or bulk accepted                                | `202 Accepted`, the response tells how to follow the operation |
-| Unsupported `Accept`                                           | `406 Not Acceptable`                                           |
-| File larger than the limit                                     | `413 Content Too Large`                                        |
-| File type not handled                                          | `415 Unsupported Media Type`                                   |
+| Case                                                                     | Code                                                           |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Create                                                                   | `201 Created` + `Location`, no body                            |
+| Get, sub-resource read, action                                           | `200 OK`                                                       |
+| Update, sub-resource write                                               | `204 No Content`                                               |
+| Delete                                                                   | `204 No Content`                                               |
+| Unknown id, resource the user may not see (API 7.2), absent sub-resource | `404 Not Found`                                                |
+| Delete of a resource in use                                              | `409 Conflict`                                                 |
+| Action not allowed by the resource's own `status`                        | `409 Conflict`                                                 |
+| Action whose condition on other resources or on the body fails           | `422 Unprocessable Content`                                    |
+| Invalid request (query or body)                                          | `400 Bad Request`                                              |
+| Not logged in / not allowed                                              | `401 Unauthorized` / `403 Forbidden`                           |
+| Long operation or bulk accepted                                          | `202 Accepted`, the response tells how to follow the operation |
+| Unsupported `Accept`                                                     | `406 Not Acceptable`                                           |
+| File larger than the limit                                               | `413 Content Too Large`                                        |
+| File type not handled                                                    | `415 Unsupported Media Type`                                   |
 
 For example, publishing a book that is already published answers `409`: its own `status` forbids
 it. Publishing a book that has no chapter answers `422`: the book's status allows it, but a
@@ -683,6 +683,8 @@ therefore collected within one stage of the request, and the first stage that fa
 
 ## (API 7) Security
 
+### (API 7.1) Authentication
+
 The API accepts one scheme:
 
 | Scheme       | Details                                                                                                   |
@@ -690,6 +692,17 @@ The API accepts one scheme:
 | `cookieAuth` | `JSESSIONID` from the existing form login; writes must send `X-CSRF-TOKEN` set to the `CSRF-TOKEN` cookie |
 
 A scheme for machine clients is an open question: the spec declares only what the backend accepts.
+
+### (API 7.2) Access to resources
+
+| Case                                             | Answer                                            |
+| ------------------------------------------------ | ------------------------------------------------- |
+| The user may not see the resource                | `404 Not Found`, as for an id that does not exist |
+| The user sees the resource but may not change it | `403 Forbidden` on the write                      |
+| A search or a list                               | Only the resources the user may see               |
+
+A `403` on a read would tell the caller that the id exists. The rule does not depend on how
+permissions are granted, so it holds when users get rights over several libraries.
 
 ## (API 8) Configuration
 
