@@ -284,10 +284,10 @@ Presence of the fields:
 
 ### (API 4.2) Sub-resources and actions
 
-| Change                                       | Shape                                                         | Returns                                                  |
-| -------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------- |
-| Idempotent, the client chooses the new value | Noun sub-resource: `GET`, `PUT`; `DELETE` if it can be absent | The part (`GET`); no body (`PUT`, `DELETE`)              |
-| Cascading effects: other resources change    | Verb action: `POST /<collection>/{id}/<verb>`                 | The updated resource; a `jobId` if the operation is long |
+| Change                                       | Shape                                                         | Returns                                              |
+| -------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
+| Idempotent, the client chooses the new value | Noun sub-resource: `GET`, `PUT`; `DELETE` if it can be absent | The part (`GET`); no body (`PUT`, `DELETE`)          |
+| Cascading effects: other resources change    | Verb action: `POST /<collection>/{id}/<verb>`                 | The updated resource; `202` if the operation is long |
 
 Examples:
 
@@ -317,13 +317,14 @@ a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status`
     | `delete`                                | `ids[]`                                          |
     | Module-specific action (e.g. unlinking) | Defined when the module is specified             |
 
--   A bulk operation is always a job: the response carries a `jobId`, and the per-item results are in the job.
+-   A bulk operation is always a long operation: it answers `202 Accepted` (API 6.1). Each item
+    succeeds or fails on its own; how the client reads the results is an open question.
 -   Before accepting the bulk operation, the server checks the JSON structure and the number of
     items only. A failure answers `400 Bad Request`; too many items is `MAX_ITEMS`, with the limit
     in `params`.
--   The existence of the ids is checked by the job, item by item: an unknown id fails its item
-    with a not-found error entry (API 6.2), the per-item equivalent of `404 Not Found`. The other items are still
-    processed.
+-   The existence of the ids is checked item by item while the operation runs: an unknown id fails
+    its item with a not-found error entry (API 6.2), the per-item equivalent of `404 Not Found`. The
+    other items are still processed.
 -   The maximum number of items is a setting (API 8).
 
 ### (API 4.4) Files
@@ -464,20 +465,20 @@ no default.
 
 ### (API 6.1) Status codes
 
-| Case                                                           | Code                                         |
-| -------------------------------------------------------------- | -------------------------------------------- |
-| Create                                                         | `201 Created` + `Location`, no body          |
-| Get, sub-resource read, action                                 | `200 OK`                                     |
-| Update, sub-resource write                                     | `204 No Content`                             |
-| Delete                                                         | `204 No Content`                             |
-| Unknown id, absent sub-resource                                | `404 Not Found`                              |
-| Delete of a resource in use                                    | `409 Conflict`                               |
-| Action not allowed by the resource's own `status`              | `409 Conflict`                               |
-| Action whose condition on other resources or on the body fails | `422 Unprocessable Content`                  |
-| Invalid request (query or body)                                | `400 Bad Request`                            |
-| Not logged in / not allowed                                    | `401 Unauthorized` / `403 Forbidden`         |
-| Long operation or bulk accepted                                | `202 Accepted`, the body carries the `jobId` |
-| Unsupported `Accept`                                           | `406 Not Acceptable`                         |
+| Case                                                           | Code                                                           |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Create                                                         | `201 Created` + `Location`, no body                            |
+| Get, sub-resource read, action                                 | `200 OK`                                                       |
+| Update, sub-resource write                                     | `204 No Content`                                               |
+| Delete                                                         | `204 No Content`                                               |
+| Unknown id, absent sub-resource                                | `404 Not Found`                                                |
+| Delete of a resource in use                                    | `409 Conflict`                                                 |
+| Action not allowed by the resource's own `status`              | `409 Conflict`                                                 |
+| Action whose condition on other resources or on the body fails | `422 Unprocessable Content`                                    |
+| Invalid request (query or body)                                | `400 Bad Request`                                              |
+| Not logged in / not allowed                                    | `401 Unauthorized` / `403 Forbidden`                           |
+| Long operation or bulk accepted                                | `202 Accepted`, the response tells how to follow the operation |
+| Unsupported `Accept`                                           | `406 Not Acceptable`                                           |
 
 For example, publishing a book that is already published answers `409`: its own `status` forbids
 it. Publishing a book that has no chapter answers `422`: the book's status allows it, but a
@@ -669,12 +670,13 @@ therefore collected within one stage of the request, and the first stage that fa
 
 ## (API 7) Security
 
-Either scheme is accepted:
+The API accepts one scheme:
 
-| Scheme       | Clients         | Details                                                                                                   |
-| ------------ | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `cookieAuth` | Browsers        | `JSESSIONID` from the existing form login; writes must send `X-CSRF-TOKEN` set to the `CSRF-TOKEN` cookie |
-| `bearerAuth` | Machine clients | `Authorization: Bearer <token>`, no CSRF token. **Not implemented in the backend yet**                    |
+| Scheme       | Details                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `cookieAuth` | `JSESSIONID` from the existing form login; writes must send `X-CSRF-TOKEN` set to the `CSRF-TOKEN` cookie |
+
+A scheme for machine clients is an open question: the spec declares only what the backend accepts.
 
 ## (API 8) Configuration
 
@@ -684,6 +686,17 @@ The settings the API reads, in `application.yml`:
 | ---------------------------- | -------------- | ---------------- |
 | `numahop.time-zone`          | `Europe/Paris` | API 3.2, API 5.6 |
 | `numahop.api.bulk-max-items` | `1000`         | API 4.3          |
+
+## Open questions
+
+Topics this guide leaves open. Each is settled, and written here, when the first module needs it.
+
+| Topic                     | Open                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Long operations           | How the client follows one: the resource that represents it, its statuses, the per-item results, cancelling |
+| Machine clients           | An authentication scheme without a session, such as bearer tokens                                           |
+| Cross-library permissions | Users who read or change the resources of several libraries                                                 |
+| Code generation           | The generator that produces the server interfaces from the spec                                             |
 
 [oas_spec]: https://spec.openapis.org/oas/v3.1.1.html
 [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
