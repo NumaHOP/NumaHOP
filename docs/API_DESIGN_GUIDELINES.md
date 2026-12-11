@@ -333,6 +333,17 @@ A file or another representation is a sub-resource (`GET /books/{id}/cover`). Th
 the `Accept` header only (`text/csv`, `application/pdf`…); an unsupported format answers `406 Not Acceptable`. The
 format is never in the path (`/csv/{id}`) or in a query parameter.
 
+Sending a file:
+
+| Case                                  | Request                                                                                                     | Returns                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------- |
+| A file that is a part of the resource | `PUT /books/{id}/cover`, the raw bytes as body, the file's own `Content-Type`                               | `204 No Content`           |
+| A child made of a file and metadata   | `POST /books/{id}/illustrations` as `multipart/form-data`: a `metadata` part (JSON, API 3.6), a `file` part | `201 Created` + `Location` |
+
+-   The file name comes from the path, or from the `file` part.
+-   A file larger than the limit (API 8) answers `413 Content Too Large`; a file type the
+    endpoint does not handle answers `415 Unsupported Media Type`.
+
 ### (API 4.5) Reports
 
 A report is an aggregate, not a list of resources: `GET /reports/{id}` with filters, JSON or
@@ -479,6 +490,8 @@ no default.
 | Not logged in / not allowed                                    | `401 Unauthorized` / `403 Forbidden`                           |
 | Long operation or bulk accepted                                | `202 Accepted`, the response tells how to follow the operation |
 | Unsupported `Accept`                                           | `406 Not Acceptable`                                           |
+| File larger than the limit                                     | `413 Content Too Large`                                        |
+| File type not handled                                          | `415 Unsupported Media Type`                                   |
 
 For example, publishing a book that is already published answers `409`: its own `status` forbids
 it. Publishing a book that has no chapter answers `422`: the book's status allows it, but a
@@ -682,10 +695,11 @@ A scheme for machine clients is an open question: the spec declares only what th
 
 The settings the API reads, in `application.yml`:
 
-| Key                          | Default        | Used by          |
-| ---------------------------- | -------------- | ---------------- |
-| `numahop.time-zone`          | `Europe/Paris` | API 3.2, API 5.6 |
-| `numahop.api.bulk-max-items` | `1000`         | API 4.3          |
+| Key                           | Default        | Used by          |
+| ----------------------------- | -------------- | ---------------- |
+| `numahop.time-zone`           | `Europe/Paris` | API 3.2, API 5.6 |
+| `numahop.api.bulk-max-items`  | `1000`         | API 4.3          |
+| `numahop.api.upload-max-size` | `100MB`        | API 4.4          |
 
 ## Open questions
 
