@@ -34,7 +34,7 @@ This allows to not break the contract without changing the spec first.
     | `GET /books/{id}`          | `getBook`         | `paths/books/get-by-id.yaml`          |
     | `PUT /books/{id}`          | `updateBook`      | `paths/books/update-by-id.yaml`       |
     | `PUT /books/{id}/cover`    | `updateBookCover` | `paths/books/update-cover-by-id.yaml` |
-    | `POST /books/batch`        | `batchBook`       | `paths/books/batch.yaml`              |
+    | `POST /books/bulk`         | `bulkBook`        | `paths/books/bulk.yaml`               |
     | `POST /books/{id}/publish` | `publishBook`     | `paths/books/publish-by-id.yaml`      |
 
 -   `openapi.yaml` lists every path and points each method to its file. Parameters shared by all the
@@ -45,13 +45,13 @@ This allows to not break the contract without changing the spec first.
 
 ### (API 1.3) Naming of spec artifacts
 
-| Element                      | Rule                                                                                                                                                                      | Example                                                                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tags                         | camelCase singular                                                                                                                                                        | `book`, generating `BookApi`                                                                                                                       |
-| operationId                  | `<op><Resource>[<SubResource>]`, resource singular                                                                                                                        | `searchBook`, `getBook`, `createBook`, `updateBook`, `deleteBook`, `batchBook`, `getBookCover`, `publishBook`                                      |
-| Request and response schemas | `<Op><Resource>[<SubResource>]<Direction>`. `<Op>` is `Search`, `Get`, `Create`, `Update`, `Delete`, `Batch` or the action name; `<Direction>` is `Request` or `Response` | `SearchBookResponse`, `GetBookResponse`, `CreateBookRequest`, `UpdateBookRequest`, `BatchBookRequest`, `PublishBookRequest`, `PublishBookResponse` |
-| Resource schemas             | No prefix                                                                                                                                                                 | `Book`, `BookSummary`, `BookStatus`                                                                                                                |
-| Relation in schemas          | `<Resource>Reference` (API 3.3)                                                                                                                                           | `AuthorReference`, `BookReference`                                                                                                                 |
+| Element                      | Rule                                                                                                                                                                     | Example                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tags                         | camelCase singular                                                                                                                                                       | `book`, generating `BookApi`                                                                                                                      |
+| operationId                  | `<op><Resource>[<SubResource>]`, resource singular                                                                                                                       | `searchBook`, `getBook`, `createBook`, `updateBook`, `deleteBook`, `bulkBook`, `getBookCover`, `publishBook`                                      |
+| Request and response schemas | `<Op><Resource>[<SubResource>]<Direction>`. `<Op>` is `Search`, `Get`, `Create`, `Update`, `Delete`, `Bulk` or the action name; `<Direction>` is `Request` or `Response` | `SearchBookResponse`, `GetBookResponse`, `CreateBookRequest`, `UpdateBookRequest`, `BulkBookRequest`, `PublishBookRequest`, `PublishBookResponse` |
+| Resource schemas             | No prefix                                                                                                                                                                | `Book`, `BookSummary`, `BookStatus`                                                                                                               |
+| Relation in schemas          | `<Resource>Reference` (API 3.3)                                                                                                                                          | `AuthorReference`, `BookReference`                                                                                                                |
 
 A resource schema is never the body of an operation: the body is always a schema named after the
 rule above. Resource schemas still exist, and the response bodies are composed from them (API 1.4). For
@@ -251,7 +251,7 @@ no summary (API 3.4):
     a book cannot change author. Sending such a field is an unknown field.
 -   **The path is the identity.** In an operation on an item (`/<collection>/{id}…`), the `{id}` of
     the path is the only id: the request body never carries one. Only operations on a collection,
-    such as a batch (API 4.3), carry ids in the body.
+    such as a bulk operation (API 4.3), carry ids in the body.
 
 ## (API 4) Operations
 
@@ -290,9 +290,9 @@ it maintains itself, such as the audit fields. An update that
 changes other resources is a verb action. A state transition is therefore always an action, never
 a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status` is read-only.
 
-### (API 4.3) Batch
+### (API 4.3) Bulk operations
 
--   Route: `POST /<collection>/batch`, body `Batch<Resource>Request`.
+-   Route: `POST /<collection>/bulk`, body `Bulk<Resource>Request`.
 -   One `operation` per request:
 
     | `operation`                             | Body                                             |
@@ -302,13 +302,14 @@ a `PUT` or `PATCH` of `status`: it has effects beyond the resource, and `status`
     | `delete`                                | `ids[]`                                          |
     | Module-specific action (e.g. unlinking) | Defined when the module is specified             |
 
--   A batch is always a job: the response carries a `jobId`, and the per-item results are in the job.
--   Before accepting the batch, the server checks the JSON structure and the batch size only. A
-    failure answers `400 Bad Request`.
+-   A bulk operation is always a job: the response carries a `jobId`, and the per-item results are in the job.
+-   Before accepting the bulk operation, the server checks the JSON structure and the number of
+    items only. A failure answers `400 Bad Request`; too many items is `MAX_ITEMS`, with the limit
+    in `params`.
 -   The existence of the ids is checked by the job, item by item: an unknown id fails its item
     with a not-found error entry (API 6.2), the per-item equivalent of `404 Not Found`. The other items are still
     processed.
--   The maximum batch size is configurable.
+-   The maximum number of items is a setting (API 8).
 
 ### (API 4.4) Files
 
@@ -453,7 +454,7 @@ no default.
 | Action whose condition on other resources or on the body fails | `422 Unprocessable Content`                  |
 | Invalid request (query or body)                                | `400 Bad Request`                            |
 | Not logged in / not allowed                                    | `401 Unauthorized` / `403 Forbidden`         |
-| Long operation or batch accepted                               | `202 Accepted`, the body carries the `jobId` |
+| Long operation or bulk accepted                                | `202 Accepted`, the body carries the `jobId` |
 | Unsupported `Accept`                                           | `406 Not Acceptable`                         |
 
 For example, publishing a book that is already published answers `409`: its own `status` forbids
@@ -492,7 +493,7 @@ Every error carries `errors`, whatever its status: a client reads the cause of a
 -   `params` is present only when the constraint has values.
 -   A read-only field sent in a request is an unknown field: the request schema does not declare it
     (API 3.6), so it answers `UNKNOWN_FIELD`.
--   The per-item failures of a batch job (API 4.3) use the same entries.
+-   The per-item failures of a bulk operation (API 4.3) use the same entries.
 
 The codes in the examples below illustrate the format. The reference list is the `ErrorCode`
 schema.
@@ -655,9 +656,10 @@ Either scheme is accepted:
 
 The settings the API reads, in `application.yml`:
 
-| Key                 | Default        | Used by          |
-| ------------------- | -------------- | ---------------- |
-| `numahop.time-zone` | `Europe/Paris` | API 3.2, API 5.6 |
+| Key                          | Default        | Used by          |
+| ---------------------------- | -------------- | ---------------- |
+| `numahop.time-zone`          | `Europe/Paris` | API 3.2, API 5.6 |
+| `numahop.api.bulk-max-items` | `1000`         | API 4.3          |
 
 [oas_spec]: https://spec.openapis.org/oas/v3.1.1.html
 [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
