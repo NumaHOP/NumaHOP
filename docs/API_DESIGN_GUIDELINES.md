@@ -574,24 +574,24 @@ no default.
 
 ### (API 6.1) Status codes
 
-| Case                                                                     | Code                                                           |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| Create                                                                   | `201 Created` + `Location`, no body                            |
-| Get, sub-resource read, action                                           | `200 OK`                                                       |
-| Update, sub-resource write                                               | `204 No Content`                                               |
-| Delete                                                                   | `204 No Content`                                               |
-| Unknown id, resource the user may not see (API 7.2), absent sub-resource | `404 Not Found`                                                |
-| Delete of a resource in use                                              | `409 Conflict`                                                 |
-| Action not allowed by the resource's own `status`                        | `409 Conflict`                                                 |
-| Action whose condition on other resources or on the body fails           | `422 Unprocessable Content`                                    |
-| Invalid request (query or body)                                          | `400 Bad Request`                                              |
-| Not logged in / not allowed                                              | `401 Unauthorized` / `403 Forbidden`                           |
-| Long operation or bulk accepted                                          | `202 Accepted`, the response tells how to follow the operation |
-| `PUT` or `DELETE` without `If-Match`, or with `*` (API 4.10)             | `428 Precondition Required`                                    |
-| `If-Match` tag no longer current (API 4.10)                              | `412 Precondition Failed`                                      |
-| Unsupported `Accept`                                                     | `406 Not Acceptable`                                           |
-| File larger than the limit                                               | `413 Content Too Large`                                        |
-| File type not handled                                                    | `415 Unsupported Media Type`                                   |
+| Case                                                                             | Code                                                           |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Create                                                                           | `201 Created` + `Location`, no body                            |
+| Get, sub-resource read, action                                                   | `200 OK`                                                       |
+| Update, sub-resource write                                                       | `204 No Content`                                               |
+| Delete                                                                           | `204 No Content`                                               |
+| Unknown id, resource the user may not see (API 7.2), absent sub-resource         | `404 Not Found`                                                |
+| Delete of a resource in use                                                      | `409 Conflict`                                                 |
+| Action not allowed by the resource's own `status`                                | `409 Conflict`                                                 |
+| Create, update or action whose condition on other resources or on the body fails | `422 Unprocessable Content`                                    |
+| Invalid request (query or body)                                                  | `400 Bad Request`                                              |
+| Not logged in / not allowed                                                      | `401 Unauthorized` / `403 Forbidden`                           |
+| Long operation or bulk accepted                                                  | `202 Accepted`, the response tells how to follow the operation |
+| `PUT` or `DELETE` without `If-Match`, or with `*` (API 4.10)                     | `428 Precondition Required`                                    |
+| `If-Match` tag no longer current (API 4.10)                                      | `412 Precondition Failed`                                      |
+| Unsupported `Accept`                                                             | `406 Not Acceptable`                                           |
+| File larger than the limit                                                       | `413 Content Too Large`                                        |
+| File type not handled                                                            | `415 Unsupported Media Type`                                   |
 
 For example, publishing a book that is already published answers `409`: its own `status` forbids
 it. Publishing a book that has no chapter answers `422`: the book's status allows it, but a
