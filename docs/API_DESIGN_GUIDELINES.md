@@ -234,7 +234,13 @@ returns the full `<Resource>`.
 4. Composition (API 1.4): `<Resource>Summary` is built `allOf` `<Resource>Reference`, and
    `<Resource>` is built `allOf` `<Resource>Summary` (or `<Resource>Reference` when there is no
    summary).
-5. No `fields=` or `view=` parameter for now.
+5. No `fields=` or `view=` parameter for now. `fields=label,status` would let the client choose
+   the fields of each item (only those two would be present); `view=full` would let it choose
+   between predefined shapes, such as the summary and the full resource. Both make the shape of
+   a response depend on the query: it no longer matches one schema, and every declared field is
+   no longer present (API 4.1). If such a need comes, it would rather be an operation on the
+   collection, like a bulk operation (API 4.3): for example `POST /<collection>/query`, whose body
+   names the filters and the fields, and whose response has a schema of its own.
 
 ### (API 3.5) Page envelope
 
