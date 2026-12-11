@@ -158,12 +158,16 @@ Disallowed: `/<parent>/{id}/<child>/{childId}/<grandchild>[/{grandchildId}]`.
 | Element                | Rule                                                                                                      | Example                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | Properties, parameters | camelCase                                                                                                 | `originalTitle`                     |
-| Primary key            | `id`                                                                                                      |                                     |
+| Primary key            | `id`, an opaque string: clients never parse it                                                            |                                     |
 | Relation, read         | `<name>`, a `<Resource>Reference` (API 3.3)                                                               | `author`, `genre`                   |
-| Relation, write/filter | `<name>Id`                                                                                                | `authorId`, `genreId`               |
+| Relation, write/filter | `<name>Id`, of the same type as the `id` it refers to                                                     | `authorId`, `genreId`               |
 | Audit fields           | `createdAt`, `lastModifiedAt`, `createdBy`, `lastModifiedBy`                                              |                                     |
 | Lifecycle              | Field `status`, enum `<Resource>Status`; a resource has either a `status` or an `active` flag, never both | `BookStatus`                        |
 | Booleans               | Adjective or participle, no `is` prefix; `has<Noun>` for derived existence                                | `active`, `archived`, `hasChapters` |
+| Enum values            | UPPER_SNAKE, in English                                                                                   | `PUBLISHED`, `OUT_OF_PRINT`         |
+
+Ids are declared `type: string`, without a `format`: the spec promises no format, so the server
+may change it without breaking clients (API 1.6).
 
 ### (API 3.2) Dates
 
@@ -494,6 +498,8 @@ Every error carries `errors`, whatever its status: a client reads the cause of a
 -   A read-only field sent in a request is an unknown field: the request schema does not declare it
     (API 3.6), so it answers `UNKNOWN_FIELD`.
 -   The per-item failures of a bulk operation (API 4.3) use the same entries.
+-   `title`, `detail` and `message` are in English and written for developers. A user interface
+    translates the error from `code` and `params`. The API does not read `Accept-Language`.
 
 The codes in the examples below illustrate the format. The reference list is the `ErrorCode`
 schema.
