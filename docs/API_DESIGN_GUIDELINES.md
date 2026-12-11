@@ -178,7 +178,8 @@ Both are written in ISO 8601 form, which is what the OpenAPI formats expect:
 | `date`      | `YYYY-MM-DD`                         | `2026-09-30`                                            |
 
 A `date-time` always carries its offset (`Z` or `±hh:mm`): `2026-09-30T14:05:00` alone is
-invalid. Fractional seconds are optional.
+invalid. Fractional seconds are optional. A timestamp stored without an offset is converted with
+the time zone of `numahop.time-zone` (API 8).
 
 ### (API 3.3) Relations
 
@@ -427,8 +428,9 @@ A range is a `<field>From` / `<field>To` pair of type `date`. Both bounds are
 inclusive: `To` includes the whole day. A bare `from` / `to` is not allowed: a
 range is always named after its field.
 
-Days are those of the server time zone. On a `date-time` field, `createdAtFrom=2026-09-30` starts
-at midnight server time and `createdAtTo=2026-09-30` ends at the last instant of that day.
+Days are those of the time zone set by `numahop.time-zone` (API 8). On a `date-time` field,
+`createdAtFrom=2026-09-30` starts at midnight in that time zone and `createdAtTo=2026-09-30` ends
+at the last instant of that day.
 
 ### (API 5.7) Booleans
 
@@ -648,6 +650,14 @@ Either scheme is accepted:
 | ------------ | --------------- | --------------------------------------------------------------------------------------------------------- |
 | `cookieAuth` | Browsers        | `JSESSIONID` from the existing form login; writes must send `X-CSRF-TOKEN` set to the `CSRF-TOKEN` cookie |
 | `bearerAuth` | Machine clients | `Authorization: Bearer <token>`, no CSRF token. **Not implemented in the backend yet**                    |
+
+## (API 8) Configuration
+
+The settings the API reads, in `application.yml`:
+
+| Key                 | Default        | Used by          |
+| ------------------- | -------------- | ---------------- |
+| `numahop.time-zone` | `Europe/Paris` | API 3.2, API 5.6 |
 
 [oas_spec]: https://spec.openapis.org/oas/v3.1.1.html
 [rfc6902]: https://www.rfc-editor.org/rfc/rfc6902
