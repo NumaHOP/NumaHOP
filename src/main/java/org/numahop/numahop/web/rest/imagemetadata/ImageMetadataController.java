@@ -12,7 +12,7 @@ import org.numahop.numahop.service.imagemetadata.ImageMetadataService;
 import org.numahop.numahop.service.imagemetadata.ImageMetadataValuesService;
 import org.numahop.numahop.web.rest.AbstractRestController;
 import java.util.List;
-import javax.annotation.security.RolesAllowed;
+import jakarta.annotation.security.RolesAllowed;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
